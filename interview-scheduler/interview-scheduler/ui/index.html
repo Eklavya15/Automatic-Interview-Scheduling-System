@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Interview Slots - Basic UI</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input, button { margin: 6px; }
+    li { margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <h2>Interview Slots (Basic UI)</h2>
+
+  <div>
+    <label>Interviewer ID:
+      <input id="iid" value="1" />
+    </label>
+    <button id="load">Load first page</button>
+    <input id="search" placeholder="Debounced reload (type to trigger)" />
+  </div>
+
+  <ul id="slots"></ul>
+  <button id="more">Load more</button>
+
+<script>
+let lastDate = null;
+let lastTime = null;
+const size = 5;
+document.getElementById('load').onclick = () => { lastDate = null; lastTime = null; document.getElementById('slots').innerHTML=''; load(); };
+document.getElementById('more').onclick = () => load();
+
+function renderSlots(slots) {
+  const ul = document.getElementById('slots');
+  for (const s of slots) {
+    const li = document.createElement('li');
+    li.textContent = `${s.id} | ${s.slotDate} ${s.startTime}-${s.endTime} | ${s.status} | ${s.bookedCount}/${s.capacity}`;
+    const btn = document.createElement('button');
+    btn.textContent = 'Book';
+    btn.onclick = () => book(s.id);
+    li.appendChild(btn);
+    ul.appendChild(li);
+    lastDate = s.slotDate;
+    lastTime = s.startTime;
+  }
+}
+
+function load() {
+  const iid = document.getElementById('iid').value;
+  const params = new URLSearchParams();
+  if (lastDate) params.append('lastDate', lastDate);
+  if (lastTime) params.append('lastTime', lastTime);
+  params.append('size', size);
+  fetch(`/api/interviewers/${iid}/slots?` + params.toString())
+    .then(r => r.json()).then(renderSlots);
+}
+
+function book(slotId) {
+  const candidateId = prompt('Enter candidateId to book');
+  fetch(`/api/slots/${slotId}/book`, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({candidateId: Number(candidateId)})
+  }).then(r=>r.json()).then(x=>alert(JSON.stringify(x)));
+}
+
+function debounce(fn, wait){
+  let t;
+  return function(...args){
+    clearTimeout(t);
+    t = setTimeout(()=>fn.apply(this,args), wait);
+  }
+}
+const debouncedReload = debounce(() => { document.getElementById('slots').innerHTML=''; lastDate=null; lastTime=null; load(); }, 400);
+document.getElementById('search').addEventListener('input', debouncedReload);
+load();
+</script>
+</body>
+</html>
